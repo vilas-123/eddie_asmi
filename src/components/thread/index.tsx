@@ -45,6 +45,7 @@ import {
   ArtifactTitle,
   useArtifactContext,
 } from "./artifact";
+import { getContentString } from "./utils";
 
 function StickyToBottomContent(props: {
   content: ReactNode;
@@ -139,7 +140,22 @@ export function Thread() {
   const isLargeScreen = useMediaQuery("(min-width: 1024px)");
 
   const stream = useStreamContext();
-  const messages = stream.messages;
+  // Filter out AI messages that just echo the user query
+  const messages = stream.messages.filter((msg, index, arr) => {
+    if (msg.type === "ai") {
+      const recentHumanMsg = arr.slice(0, index).reverse().find(m => m.type === "human");
+      if (recentHumanMsg) {
+        // Normalize by removing punctuation and converting to lowercase
+        const normalize = (text: string) => text.trim().toLowerCase().replace(/[^\w\s]/g, '');
+        const aiContent = normalize(getContentString(msg.content));
+        const humanContent = normalize(getContentString(recentHumanMsg.content));
+        if (aiContent === humanContent) {
+          return false;
+        }
+      }
+    }
+    return true;
+  });
   const isLoading = stream.isLoading;
 
   const lastError = useRef<string | undefined>(undefined);
@@ -215,7 +231,7 @@ export function Thread() {
       Object.keys(artifactContext).length > 0 ? artifactContext : undefined;
 
     stream.submit(
-      { messages: [...toolMessages, newHumanMessage], context },
+      { messages: [...toolMessages, newHumanMessage], query: input.trim(), context },
       {
         streamMode: ["values"],
         streamSubgraphs: true,
@@ -250,6 +266,46 @@ export function Thread() {
     });
   };
 
+  // Suggested quick prompts shown on the empty chat screen
+  const suggestedPrompts: string[] = [
+    "What is total and addressable ICT Budget of Accenture?",
+    "Which companies have partnerships in Cloud First strategy?",
+    "What is the total number of employees in Accenture?",
+  ];
+
+  const submitQuickPrompt = (prompt: string) => {
+    if (isLoading) return;
+    const newHumanMessage: Message = {
+      id: uuidv4(),
+      type: "human",
+      content: [{ type: "text", text: prompt }],
+    };
+
+    const toolMessages = ensureToolCallsHaveResponses(stream.messages);
+    setFirstTokenReceived(false);
+
+    const context =
+      Object.keys(artifactContext).length > 0 ? artifactContext : undefined;
+
+    stream.submit(
+      { messages: [...toolMessages, newHumanMessage], query: prompt, context },
+      {
+        streamMode: ["values"],
+        streamSubgraphs: true,
+        streamResumable: true,
+        optimisticValues: (prev) => ({
+          ...prev,
+          context,
+          messages: [
+            ...(prev.messages ?? []),
+            ...toolMessages,
+            newHumanMessage,
+          ],
+        }),
+      },
+    );
+  };
+
   const chatStarted = !!threadId || !!messages.length;
   const hasNoAIOrToolMessages = !messages.find(
     (m) => m.type === "ai" || m.type === "tool",
@@ -259,7 +315,7 @@ export function Thread() {
     <div className="flex h-screen w-full overflow-hidden">
       <div className="relative hidden lg:flex">
         <motion.div
-          className="absolute z-20 h-full overflow-hidden border-r bg-white"
+          className="absolute z-20 h-full overflow-hidden border-r bg-blue"
           style={{ width: 300 }}
           animate={
             isLargeScreen
@@ -365,7 +421,7 @@ export function Thread() {
                     height={32}
                   />
                   <span className="text-xl font-semibold tracking-tight">
-                    Agent Chat
+                    ASMI AI
                   </span>
                 </motion.button>
               </div>
@@ -404,13 +460,13 @@ export function Thread() {
                     .map((message, index) =>
                       message.type === "human" ? (
                         <HumanMessage
-                          key={message.id || `${message.type}-${index}`}
+                          key={`${message.id}-${index}` || `${message.type}-${index}`}
                           message={message}
                           isLoading={isLoading}
                         />
                       ) : (
                         <AssistantMessage
-                          key={message.id || `${message.type}-${index}`}
+                          key={`${message.id}-${index}` || `${message.type}-${index}`}
                           message={message}
                           isLoading={isLoading}
                           handleRegenerate={handleRegenerate}
@@ -433,14 +489,33 @@ export function Thread() {
                 </>
               }
               footer={
-                <div className="sticky bottom-0 flex flex-col items-center gap-8 bg-white">
+                <div className="sticky bottom-0 flex flex-col items-center gap-8 bg-blue">
                   {!chatStarted && (
-                    <div className="flex items-center gap-3">
-                      <LangGraphLogoSVG className="h-8 flex-shrink-0" />
-                      <h1 className="text-2xl font-semibold tracking-tight">
-                        Agent Chat
-                      </h1>
-                    </div>
+                    <>
+                      <div className="flex items-center gap-3">
+                        <LangGraphLogoSVG className="h-8 flex-shrink-0" />
+                        <h1 className="text-2xl font-semibold tracking-tight">
+                          ASMI AI
+                        </h1>
+                      </div>
+
+                      {/* Suggested prompts */}
+                      <div className="mt-2 grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-2">
+                        {suggestedPrompts.map((q) => (
+                          <button
+                            key={q}
+                            type="button"
+                            onClick={() => submitQuickPrompt(q)}
+                            className="text-left rounded-xl border bg-white/70 p-4 shadow-xs transition hover:bg-white"
+                          >
+                            <span className="inline-flex items-center gap-2 font-medium">
+                              <span className="text-primary">›</span>
+                              {q}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </>
                   )}
 
                   <ScrollToBottom className="animate-in fade-in-0 zoom-in-95 absolute bottom-full left-1/2 mb-4 -translate-x-1/2" />

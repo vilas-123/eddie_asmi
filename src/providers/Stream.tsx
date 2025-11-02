@@ -32,6 +32,7 @@ const useTypedStream = useStream<
   {
     UpdateType: {
       messages?: Message[] | Message | string;
+      query?: string;
       ui?: (UIMessage | RemoveUIMessage)[] | UIMessage | RemoveUIMessage;
       context?: Record<string, unknown>;
     };
@@ -170,7 +171,7 @@ export const StreamProvider: React.FC<{ children: ReactNode }> = ({
             <div className="flex flex-col items-start gap-2">
               <LangGraphLogoSVG className="h-7" />
               <h1 className="text-xl font-semibold tracking-tight">
-                Agent Chat
+                ASMI AI
               </h1>
             </div>
             <p className="text-muted-foreground">

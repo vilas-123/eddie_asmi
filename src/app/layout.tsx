@@ -11,8 +11,8 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Agent Chat",
-  description: "Agent Chat UX by LangChain",
+  title: "ASMI",
+  description: "Agent Chat UX by ASMI",
 };
 
 export default function RootLayout({
@@ -22,9 +22,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={inter.className}>
+      <body className={`${inter.className} min-h-screen bg-blue-100`}>
         <NuqsAdapter>{children}</NuqsAdapter>
       </body>
+
     </html>
   );
 }
